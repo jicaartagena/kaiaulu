@@ -89,7 +89,7 @@ nrow(project_github_replies)
 
 ## Attach the Sentiment
 
-Each reply gets the label of the classifier, matched by reply id. Replies that were not labeled, such as issue and pull request descriptions, have no sentiment.
+Each reply gets the label of the classifier, matched by reply id. Replies that were not labeled, such as issue and pull request descriptions or replies without a label, have no sentiment.
 
 ```{r}
 labels <- fread(sentiment_labeled_path, colClasses = "character")
@@ -192,7 +192,7 @@ sentiment_missing_links %>%
   gt(auto_align = FALSE)
 ```
 
-Out of the pairs of authors who changed the same files, some never replied in the same thread, and more never exchanged a positive reply. Removing the negative replies barely changes the count, which means almost no pair communicates only in a negative way. Radio silence is not shown here. It flags every one-person cluster, so it gives the same result for any sentiment.
+Out of the pairs of authors who changed the same files, some never replied in the same thread, and more never exchanged a positive reply. The sentiment rows only use the replies that have a label, so they depend on how many replies the classifier labeled. Compare each row with the labeled replies to see how the count changes when only one kind of reply counts as communication. Radio silence is not shown here. It flags every one-person cluster, so it gives the same result for any sentiment.
 
 # Communication Networks by Sentiment
 
@@ -231,8 +231,8 @@ nodes$y <- coords[, 2] * 60
 
 plot_network <- function(replies, title){
   edges <- build_mail_network(replies)[["edgelist"]]
-  vis_edges <- data.frame(from = edges$from, to = edges$to,
-                          value = edges$weight, color = "#88888899")
+  vis_edges <- data.frame(from = edges$from, to = edges$to, value = edges$weight)
+  vis_edges$color <- rep("#88888899", nrow(vis_edges))
   visNetwork(nodes, vis_edges, main = title, width = "100%", height = "600px") %>%
     visNodes(size = 14, font = list(size = 12)) %>%
     visEdges(smooth = FALSE) %>%
