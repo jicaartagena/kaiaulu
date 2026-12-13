@@ -139,6 +139,20 @@ cluster_table[, .N, by = .(layer, module)][order(layer, module)] %>%
   gt(auto_align = FALSE)
 ```
 
+## Export for DR Space
+
+The communication network can also be saved as a DSM file, so it can be opened in DV8 and explored in DR Space on a machine that has DV8. This step only needs R, so it also runs when the layers are read from the saved cluster table.
+
+```{r}
+dir.create(path.expand(project_path), showWarnings = FALSE, recursive = TRUE)
+export_dsmj_path <- file.path(project_path, paste0(project_name, "-author-hdsm.json"))
+invisible(graph_to_dsmj(mail_network, dsmj_path = export_dsmj_path,
+              dsmj_name = paste0(project_name, "-author-hdsm")))
+export_dsmj_path
+```
+
+On a machine with DV8, the file is converted with `dv8-console core:convert-matrix -outputFile <name>.dv8-dsm <name>.json`. The converted file opens in DR Space.
+
 # Collaboration Network
 
 ## Parse the Git Log
