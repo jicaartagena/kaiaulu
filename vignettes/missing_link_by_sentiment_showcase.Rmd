@@ -23,6 +23,7 @@ require(data.table)
 require(yaml)
 require(stringi)
 require(gt)
+require(visNetwork)
 ```
 
 # Introduction
@@ -192,3 +193,70 @@ sentiment_missing_links %>%
 ```
 
 Out of the pairs of authors who changed the same files, some never replied in the same thread, and more never exchanged a positive reply. Removing the negative replies barely changes the count, which means almost no pair communicates only in a negative way. Radio silence is not shown here. It flags every one-person cluster, so it gives the same result for any sentiment.
+
+# Communication Networks by Sentiment
+
+The missing link counts above come from one communication network for each choice of replies. Here the same networks are plotted. The color of each author shows how deep the author sits in the DV8 hierarchy, so the plots show the layers and the sentiment together. The layers are read from the DV8 cluster table in the `sentiment` section of the configuration file.
+
+```{r}
+dv8_cluster_table_path <- conf[["sentiment"]][["dv8_cluster_table"]]
+stopifnot(!is.null(dv8_cluster_table_path), file.exists(dv8_cluster_table_path))
+cluster_table <- fread(dv8_cluster_table_path)
+author_depth <- cluster_table[, .(depth = .N), by = file_path]
+table(author_depth$depth)
+```
+
+Every author is kept as a node in all networks, so a person with no reply of the chosen kind shows up as a dot without edges. The positions are computed once, from the network of all replies, and reused in every plot, so the plots can be compared. The names are shortened to remove the e-mails.
+
+```{r}
+nodes <- data.table(id = all_replies_network[["nodes"]]$name)
+nodes$label <- sub("\\s\\S+@\\S+$", "", nodes$id)
+nodes$depth <- author_depth$depth[match(nodes$id, author_depth$file_path)]
+nodes$depth[is.na(nodes$depth)] <- 0L
+
+depth_levels <- sort(unique(nodes$depth))
+depth_colors <- setNames(grDevices::hcl.colors(length(depth_levels), "YlOrRd", rev = TRUE),
+                         depth_levels)
+nodes$group <- paste0(nodes$depth, " layers")
+nodes$color <- depth_colors[as.character(nodes$depth)]
+nodes$title <- paste0(nodes$label, "<br>layers: ", nodes$depth)
+
+layout_graph <- igraph::graph_from_data_frame(
+  d = all_replies_network[["edgelist"]][, c("from", "to")], directed = FALSE,
+  vertices = data.frame(name = nodes$id))
+set.seed(seed)
+coords <- igraph::layout_with_fr(layout_graph)
+nodes$x <- coords[, 1] * 60
+nodes$y <- coords[, 2] * 60
+
+plot_network <- function(replies, title){
+  edges <- build_mail_network(replies)[["edgelist"]]
+  vis_edges <- data.frame(from = edges$from, to = edges$to,
+                          value = edges$weight, color = "#88888899")
+  visNetwork(nodes, vis_edges, main = title, width = "100%", height = "600px") %>%
+    visNodes(size = 14, font = list(size = 12)) %>%
+    visEdges(smooth = FALSE) %>%
+    visPhysics(enabled = FALSE) %>%
+    visInteraction(dragNodes = TRUE, hover = TRUE)
+}
+```
+
+## All replies
+
+```{r}
+plot_network(replies_by_sentiment[["All replies"]], "All replies")
+```
+
+## Positive replies only
+
+```{r}
+plot_network(replies_by_sentiment[["Positive only"]], "Positive replies only")
+```
+
+## Negative replies only
+
+```{r}
+plot_network(replies_by_sentiment[["Negative only"]], "Negative replies only")
+```
+
+The darker an author, the more layers it belongs to in the hierarchy. Compare the plots with the table above: when only the positive or only the negative replies count as communication, fewer pairs stay connected, which is why more pairs are missing a link.
